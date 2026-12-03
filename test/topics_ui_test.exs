@@ -46,7 +46,7 @@ defmodule Bonfire.UI.Topics.TopicsUITest do
       conn: conn
     } do
       conn
-      |> visit("/topics")
+      |> visit("/topics/discover")
       |> wait_async()
       |> assert_has("#group-discovery-empty, #group-discovery-grid")
       |> refute_has("ul.menu a", text: "Listed topic")
@@ -59,7 +59,7 @@ defmodule Bonfire.UI.Topics.TopicsUITest do
       )
 
       conn
-      |> visit("/topics")
+      |> visit("/topics/discover")
       |> wait_async()
       |> assert_has("ul.menu a", text: "Listed topic")
       |> refute_has("#group-discovery-empty, #group-discovery-grid")
