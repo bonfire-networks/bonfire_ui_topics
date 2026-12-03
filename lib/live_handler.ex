@@ -7,7 +7,7 @@ defmodule Bonfire.UI.Topics.LiveHandler do
     |> Bonfire.Classify.LiveHandler.new(:topic, ..., socket)
   end
 
-  def handle_event("autocomplete", %{"input" => input}, _socket) do
+  def handle_event("autocomplete", %{"input" => _input}, _socket) do
     # TODO?
   end
 

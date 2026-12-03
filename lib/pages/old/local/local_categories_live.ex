@@ -1,14 +1,12 @@
 defmodule Bonfire.UI.Topics.LocalCategoriesLive do
   use Bonfire.UI.Common.Web, :stateful_component
 
-  alias Bonfire.Me.Users
-
   declare_nav_link(l("Local topics"),
     href: "/topics/local",
     icon: "material-symbols:edit-location-alt-rounded"
   )
 
-  def update(assigns, socket) do
+  def update(_assigns, socket) do
     limit = Bonfire.Common.Config.get(:default_pagination_limit, 10)
 
     {:ok, categories} =
@@ -58,10 +56,14 @@ defmodule Bonfire.UI.Topics.LocalCategoriesLive do
     limit = e(assigns(socket), :limit, 10)
 
     categories =
-      Bonfire.Social.Graph.Follows.list_my_followed(current_user_required!(socket),
-        limit: limit,
-        after: e(attrs, "after", nil),
-        type: Bonfire.Classify.Category
+      maybe_apply(
+        Bonfire.Social.Graph.Follows,
+        :list_my_followed,
+        [
+          current_user_required!(socket),
+          [limit: limit, after: e(attrs, "after", nil), type: Bonfire.Classify.Category]
+        ],
+        fallback_return: nil
       )
 
     page =
