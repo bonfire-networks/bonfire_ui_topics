@@ -1,4 +1,4 @@
-{#case maybe_component(Bonfire.UI.Groups.DiscoverGroupsLive, @__context__)}
+{#case maybe_module(Bonfire.UI.Groups.DiscoverGroupsLive, @__context__)}
   {#match nil}
     <ul class="gap-1 my-2 menu">
       <Bonfire.UI.Topics.TopicsLive

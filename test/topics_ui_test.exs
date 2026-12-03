@@ -33,6 +33,39 @@ defmodule Bonfire.UI.Topics.TopicsUITest do
     |> assert_has_or_open_browser("[data-role=discussion_preview_actions]")
   end
 
+  describe "topics list page" do
+    setup do
+      account = fake_account!()
+      me = fake_user!(account)
+      fake_category!(me, nil, %{name: "Listed topic"})
+
+      {:ok, conn: conn(user: me, account: account)}
+    end
+
+    test "with Groups enabled, the Groups discovery shows instead of the plain topics list", %{
+      conn: conn
+    } do
+      conn
+      |> visit("/topics")
+      |> wait_async()
+      |> assert_has("#group-discovery-empty, #group-discovery-grid")
+      |> refute_has("ul.menu a", text: "Listed topic")
+    end
+
+    test "with Groups disabled, the plain topics list shows", %{conn: conn} do
+      Process.put(
+        [:bonfire_ui_groups, Bonfire.UI.Groups.DiscoverGroupsLive, :modularity],
+        :disabled
+      )
+
+      conn
+      |> visit("/topics")
+      |> wait_async()
+      |> assert_has("ul.menu a", text: "Listed topic")
+      |> refute_has("#group-discovery-empty, #group-discovery-grid")
+    end
+  end
+
   test "mentioning a topic in a post shows the tag link in the rendered post" do
     account = fake_account!()
     me = fake_user!(account)
