@@ -13,7 +13,6 @@
       for={%{}}
       as={:category}
       submit="Bonfire.UI.Topics:new"
-      action="Bonfire.UI.Topics:new"
       change="Bonfire.Classify:validate"
       opts={
         autocomplete: "off",
