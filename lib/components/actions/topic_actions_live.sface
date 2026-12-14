@@ -46,6 +46,15 @@
     url={copy_url(@topic, @group)}
   />
 </li>
+<li :if={not is_nil(e(@topic, :character, :username, nil))}>
+  <StatelessComponent
+    module={maybe_component(Bonfire.UI.Social.SubscribeFeedLive, @__context__)}
+    feed_name={:user_activities}
+    params={%{"username" => e(@topic, :character, :username, nil)}}
+    as_icon={false}
+    parent_id={"topic-actions-#{id(@topic)}"}
+  />
+</li>
 {!-- a topic hosted elsewhere: fetches what its origin has posted that we have not met, into the topic's feed here --}
 <li :if={not is_nil(e(@topic, :character, :peered, nil)) and current_user_id(@__context__)}>
   <button

@@ -1,6 +1,6 @@
 defmodule Bonfire.UI.Topics.TopicActionsLive do
   @moduledoc """
-  A topic's actions, as the `<li>` items of a `Dropdown`: follow, the bell, Copy link, Get latest activities (a topic hosted elsewhere) and Topic settings. Each shows only to who may use it. Used by the selected topic's chip in a group (`Bonfire.UI.Groups.GroupTopicsNavLive`) and by a standalone topic's header (`Bonfire.UI.Topics.TopicHeroLive`), so the two menus stay the same.
+  A topic's actions, as the `<li>` items of a `Dropdown`: follow, the bell, Copy link, Subscribe in external app (signed-in users only, as `OpenModalLive` draws no open button for a guest), Get latest activities (a topic hosted elsewhere) and Topic settings. Each shows only to who may use it. Used by the selected topic's chip in a group (`Bonfire.UI.Groups.GroupTopicsNavLive`) and by a standalone topic's header (`Bonfire.UI.Topics.TopicHeroLive`), so the two menus stay the same.
   """
   use Bonfire.UI.Common.Web, :stateless_component
 

@@ -131,6 +131,170 @@ defmodule Bonfire.UI.Topics.TopicHeaderTest do
       |> assert_has("#{@actions} a[phx-hook=Copy]", text: "Copy link")
     end
 
+    test "has Subscribe in external app, whose RSS feed holds a post in the topic", %{
+      account: account,
+      me: me,
+      topic: topic
+    } do
+      {:ok, _} =
+        Bonfire.Posts.publish(
+          current_user: me,
+          boundary: "public",
+          publish_in: topic.id,
+          post_attrs: %{post_content: %{html_body: "<p>A passage on rivers</p>"}}
+        )
+
+      session =
+        conn(user: fake_user!(account), account: account)
+        |> visit("/+#{topic.character.username}")
+        |> assert_has(@actions, text: "Subscribe in external app")
+        |> click_button("#{@actions} [data-role=open_modal]", "Subscribe in external app")
+
+      rss_url =
+        Phoenix.LiveViewTest.render(session.view)
+        |> Floki.parse_document!()
+        |> Floki.find("a[type='application/rss+xml']")
+        |> Floki.attribute("href")
+        |> List.first()
+
+      assert rss_url
+
+      rss = Phoenix.ConnTest.build_conn() |> get(rss_url) |> response(200)
+      assert rss =~ "A passage on rivers"
+    end
+
+    # a guest has no LiveView socket, so the menu item opens a dialog rendered in the page (`InlineModalLive`) rather than the shared modal
+    test "has Subscribe in external app for a guest, as a dialog in the page holding the feed's links",
+         %{me: me, topic: topic} do
+      {:ok, _} =
+        Bonfire.Posts.publish(
+          current_user: me,
+          boundary: "public",
+          publish_in: topic.id,
+          post_attrs: %{post_content: %{html_body: "<p>A passage on rivers</p>"}}
+        )
+
+      doc =
+        Phoenix.ConnTest.build_conn()
+        |> get("/+#{topic.character.username}")
+        |> html_response(200)
+        |> Floki.parse_document!()
+
+      actions = Floki.find(doc, @actions)
+
+      assert Floki.find(actions, "[data-role=open_modal]") |> Floki.text() =~
+               "Subscribe in external app"
+
+      # opened by its hook, not an inline handler (the script policy is meant to lose those)
+      assert Floki.find(actions, "[onclick]") == []
+      # the dialog has an id of its own, not the wrapper's
+      ids = Floki.attribute(actions, "[id]", "id")
+      assert ids -- Enum.uniq(ids) == []
+
+      # each copy button's id starts with its dialog's, so a page with more than one subscribe item repeats none
+      [dialog_id] = Floki.attribute(actions, "dialog", "id")
+      prefix = String.replace_suffix(dialog_id, "_dialog", "")
+      copy_ids = Floki.attribute(actions, "dialog a[phx-hook=Copy]", "id")
+      # the RSS and Atom ones, and the calendar's "Copy link"
+      assert length(copy_ids) == 3
+      assert Enum.all?(copy_ids, &String.starts_with?(&1, prefix))
+
+      rss_url =
+        actions
+        |> Floki.find("dialog a[type='application/rss+xml']")
+        |> Floki.attribute("href")
+        |> List.first()
+
+      assert rss_url
+
+      rss = Phoenix.ConnTest.build_conn() |> get(rss_url) |> response(200)
+      assert rss =~ "A passage on rivers"
+    end
+
+    defp topic_event!(me, topic, boundary) do
+      {:ok, event} =
+        Bonfire.Gatherings.Events.create(
+          current_user: me,
+          boundary: boundary,
+          publish_in: topic.id,
+          event_attrs: %{
+            post_content: %{name: "River meetup"},
+            time_span: %{
+              has_beginning: DateTime.add(DateTime.utc_now(), 7 * 86_400, :second),
+              has_end: DateTime.add(DateTime.utc_now(), 7 * 86_400 + 7200, :second)
+            }
+          }
+        )
+
+      event
+    end
+
+    defp ics_summaries(body),
+      do: body |> ICal.from_ics() |> Map.fetch!(:events) |> Enum.map(& &1.summary)
+
+    test "the Subscribe in external app modal has the calendar items, with the signed-in user's token on every feed link",
+         %{account: account, me: me, topic: topic} do
+      # an event only this instance's users read, so the link has to carry the viewer's token to show it
+      topic_event!(me, topic, "local")
+      username = topic.character.username
+
+      session =
+        conn(user: fake_user!(account), account: account)
+        |> visit("/+#{username}")
+        |> click_button("#{@actions} [data-role=open_modal]", "Subscribe in external app")
+
+      doc = Phoenix.LiveViewTest.render(session.view) |> Floki.parse_document!()
+
+      rss_url =
+        doc
+        |> Floki.find("a[type='application/rss+xml']")
+        |> Floki.attribute("href")
+        |> List.first()
+
+      assert rss_url =~ "token="
+
+      [google] = Floki.find(doc, "[data-role=add_google]") |> Floki.attribute("href")
+      cid = google |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("cid")
+      assert cid =~ ~r{^webcal://[^/]+/feed/user_activities/#{username}/feed\.ics\?token=}
+
+      # the same feed as the Copy link item's https URL, which gives the event the token's user may read
+      [copy] = Floki.find(doc, "[data-role=subscribe_copy]") |> Floki.attribute("href")
+      assert URI.parse(cid).path == URI.parse(copy).path
+      assert copy =~ "token="
+
+      body = Phoenix.ConnTest.build_conn() |> get(copy) |> response(200)
+      assert ["River meetup"] == ics_summaries(body)
+    end
+
+    test "the guest's dialog has links with no token, and its calendar link returns the topic's event",
+         %{me: me, topic: topic} do
+      topic_event!(me, topic, "public")
+      username = topic.character.username
+
+      doc =
+        Phoenix.ConnTest.build_conn()
+        |> get("/+#{username}")
+        |> html_response(200)
+        |> Floki.parse_document!()
+        |> Floki.find("#{@actions} dialog")
+
+      rss_url =
+        doc
+        |> Floki.find("a[type='application/rss+xml']")
+        |> Floki.attribute("href")
+        |> List.first()
+
+      assert rss_url
+      refute rss_url =~ "token="
+
+      [copy] = Floki.find(doc, "[data-role=subscribe_copy]") |> Floki.attribute("href")
+      assert copy =~ "/feed/user_activities/#{username}/feed.ics"
+      refute copy =~ "token="
+
+      body = Phoenix.ConnTest.build_conn() |> get(copy) |> response(200)
+      assert ["River meetup"] == ics_summaries(body)
+    end
+
     test "has Topic settings for the creator, in place of a separate gear; not for another member",
          %{account: account, me: me, topic: topic} do
       conn(user: me, account: account)
