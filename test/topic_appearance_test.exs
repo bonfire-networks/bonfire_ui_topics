@@ -161,10 +161,15 @@ defmodule Bonfire.UI.Topics.TopicAppearanceTest do
     plain = Bonfire.Classify.Simulate.fake_category!(creator, nil, %{name: "Plain", type: :topic})
     hashed = Bonfire.Common.Swatches.from_seed(id(plain))
 
-    conn
-    |> visit("/+#{plain.character.username}")
-    |> assert_has("[data-role=topic_hero_band].topic-#{hashed}")
-    |> refute_has("[data-role=topic_hero_band].topic-violet")
+    session =
+      conn
+      |> visit("/+#{plain.character.username}")
+      |> assert_has("[data-role=topic_hero_band].topic-#{hashed}")
+
+    # every other swatch, as the hashed one can be the colour the other tests set
+    for name <- Bonfire.Common.Swatches.names() -- [hashed] do
+      refute_has(session, "[data-role=topic_hero_band].topic-#{name}")
+    end
   end
 
   # uploads are resized with vips, which CI doesn't have
