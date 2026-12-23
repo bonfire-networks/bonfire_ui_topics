@@ -136,7 +136,7 @@ defmodule Bonfire.UI.Topics.TopicsUITest do
 
   # a topic made in a group marked sensitive starts marked, which the form shows ticked and its author can untick
   describe "the new-topic form" do
-    @new_topic "[data-id=group_hero] [data-id=group_topics] [data-role=group-topics-new] #new_topic_chips [data-role=open_modal]"
+    @new_topic "[data-id=group_hero] [data-role=group-topics-new] #new_topic_chips [data-role=open_modal]"
 
     setup do
       account = fake_account!()
